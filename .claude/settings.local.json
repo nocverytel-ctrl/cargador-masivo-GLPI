@@ -1,0 +1,21 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(Get-ChildItem -Path \"d:\\\\OneDrive - Verytel SA\\\\Escritorio\\\\APP NUTRICION\" -Force)",
+      "Bash(Select-Object FullName, PSIsContainer)",
+      "Bash(npm install *)",
+      "Bash(npx tsc *)",
+      "Bash(npx ts-node *)",
+      "PowerShell(Set-TimeZone -Id \"SA Pacific Standard Time\")",
+      "Bash(npm run *)",
+      "Bash(Get-ChildItem -Force)",
+      "Bash(git commit -m ' *)",
+      "Bash(git push *)",
+      "Bash(git add *)",
+      "Bash(git commit *)",
+      "Bash(ping -n 20 127.0.0.1)",
+      "Bash(curl -s -X POST https://nutricare-production-5802.up.railway.app/api/auth/forgot-password -H \"Content-Type: application/json\" -d \"{\\\\\"email\\\\\":\\\\\"noc.verytel@gmail.com\\\\\"}\")",
+      "Bash(curl -s -X POST https://nutricare-production-5802.up.railway.app/api/auth/forgot-password -H 'Content-Type: application/json' -d '{\"email\":\"test@test.com\"}' -w '\\\\n---\\\\nHTTP: %{http_code} | Time: %{time_total}s' --max-time 15)"
+    ]
+  }
+}

@@ -1,0 +1,369 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>XTAM Loader · Integración Privados Bogotá</title>
+<link rel="stylesheet" href="/static/style.css?v=1776470000">
+<link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=JetBrains+Mono:wght@400;500;700&family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+</head>
+<body>
+
+<!-- XTAM background watermark -->
+<div class="xtam-bg"></div>
+
+<!-- Top brand bar -->
+<header class="top-bar">
+  <div class="brand-left">
+    <img src="/static/img/verytel.webp" alt="Verytel" class="brand-logo verytel-logo">
+  </div>
+  <div class="brand-center">
+    <span class="brand-tag">PROYECTO INTEGRACIÓN PRIVADOS · BOGOTÁ</span>
+  </div>
+  <div class="brand-right">
+    <img src="/static/img/frisson.png" alt="Frisson" class="brand-logo frisson-logo">
+  </div>
+</header>
+
+<div class="container">
+
+  <div class="header-tag">● NOC OPERATIONS</div>
+  <h1>XTAM<br><span>Loader</span></h1>
+  <p class="subtitle">Carga masiva de tickets GLPI · Conecta → Selecciona entidad → Sube reporte → Previsualiza → Despacha</p>
+
+  <!-- Steps -->
+  <div class="steps">
+    <div class="step active" id="step1"><div class="step-num">01</div><div class="step-label">Credenciales</div></div>
+    <div class="step"        id="step2"><div class="step-num">02</div><div class="step-label">Entidad + Excel</div></div>
+    <div class="step"        id="step3"><div class="step-num">03</div><div class="step-label">Revisar + Enviar</div></div>
+  </div>
+
+  <!-- ── STEP 1: Credentials ─────────────────────────────────────────── -->
+  <div class="card" id="cardConn">
+    <div class="card-title">🔐 Conexión a GLPI</div>
+    <div class="form-grid">
+      <div class="form-group full">
+        <label>URL de GLPI</label>
+        <input type="text" id="glpiUrl" placeholder="http://servidor/glpi">
+      </div>
+      <div class="form-group full">
+        <label>App Token</label>
+        <input type="password" id="glpiToken" placeholder="••••••••••••••••">
+      </div>
+      <div class="form-group">
+        <label>Usuario</label>
+        <input type="text" id="glpiUser" placeholder="ycaicedo">
+      </div>
+      <div class="form-group">
+        <label>Contraseña</label>
+        <input type="password" id="glpiPass" placeholder="••••••••">
+      </div>
+    </div>
+    <div class="err-box" id="errConn"></div>
+    <div class="btn-row">
+      <button class="btn btn-primary" id="btnConnect">🔌 Conectar a GLPI</button>
+    </div>
+  </div>
+
+  <!-- ── STEP 2: Entity + Upload ────────────────────────────────────── -->
+  <div class="card" id="cardUpload" style="display:none">
+    <div class="card-title">🏢 1. Selecciona la entidad</div>
+    <div class="entity-grid" id="entityGrid">
+      <!-- Populated from /api/config -->
+    </div>
+    <div class="entity-badge" id="entityBadge">✅ <span id="entityBadgeText"></span></div>
+
+    <hr class="divider">
+
+    <div class="card-title">📂 2. Sube el reporte del día</div>
+    <div class="upload-area" id="dropzone">
+      <span class="upload-icon">📂</span>
+      <h3>Arrastra el Excel aquí</h3>
+      <p>Formato: .xlsx — Hoja "Hoja1"</p>
+    </div>
+    <div style="text-align:center">
+      <button class="btn-upload" onclick="document.getElementById('fileInput').click()">📁 Seleccionar archivo</button>
+      <input type="file" id="fileInput" accept=".xlsx">
+    </div>
+    <div class="filename-display" id="filenameDisplay"></div>
+    <div class="processing" id="processingMsg"><div class="spinner"></div><span id="processingText">Procesando...</span></div>
+    <div class="debug-box" id="debugBox"></div>
+    <div class="err-box" id="errFile"></div>
+    <div class="legend">
+      <div class="legend-item"><div class="dot g"></div><span>Verde → <strong style="color:var(--green)">RESUELTO</strong></span></div>
+      <div class="legend-item"><div class="dot y"></div><span>Amarillo → <strong style="color:var(--yellow)">NUEVO (visita)</strong></span></div>
+      <div class="legend-item"><div class="dot b"></div><span>Azul → Ignorado</span></div>
+      <div class="legend-item"><div class="dot r"></div><span>Rojo → <strong style="color:var(--red)">EN ESPERA</strong></span></div>
+    </div>
+  </div>
+
+  <!-- ── Stats ──────────────────────────────────────────────────────── -->
+  <div class="stats" id="stats">
+    <div class="stat"><div class="stat-val g" id="cntG">0</div><div class="stat-lbl">Verdes detectados</div></div>
+    <div class="stat"><div class="stat-val y" id="cntY">0</div><div class="stat-lbl">Amarillos detectados</div></div>
+    <div class="stat"><div class="stat-val r" id="cntR">0</div><div class="stat-lbl">Rojos detectados</div></div>
+    <div class="stat"><div class="stat-val t" id="cntSel">0</div><div class="stat-lbl">Seleccionados p/ subir</div></div>
+  </div>
+
+  <!-- ── Green table ────────────────────────────────────────────────── -->
+  <div class="ticket-selector" id="selectorGreen">
+    <div class="selector-header">
+      <span class="selector-title g">● Tickets Verdes — Solución Remota<span class="badge-sel g" id="bgG">0</span></span>
+      <div class="selector-actions">
+        <button class="mini-btn" onclick="selectAll('green',true)">✓ Todos</button>
+        <button class="mini-btn" onclick="selectAll('green',false)">✗ Ninguno</button>
+      </div>
+    </div>
+    <div class="table-wrap">
+      <table><thead><tr>
+        <th class="check-cell"><input type="checkbox" id="chkAllGreen" onchange="selectAll('green',this.checked)" checked></th>
+        <th style="width:32px"></th>
+        <th>#</th><th>Sitio</th><th>Prediag.</th><th>Diagnóstico</th><th>Ubicación</th><th>Serial XTAM</th><th>Estado</th>
+      </tr></thead><tbody id="tblGreenBody"></tbody></table>
+    </div>
+  </div>
+
+  <!-- ── Yellow table ───────────────────────────────────────────────── -->
+  <div class="ticket-selector" id="selectorYellow">
+    <div class="selector-header">
+      <span class="selector-title y">● Tickets Amarillos — Visita Requerida<span class="badge-sel y" id="bgY">0</span></span>
+      <div class="selector-actions">
+        <button class="mini-btn" onclick="selectAll('yellow',true)">✓ Todos</button>
+        <button class="mini-btn" onclick="selectAll('yellow',false)">✗ Ninguno</button>
+      </div>
+    </div>
+    <div class="table-wrap">
+      <table><thead><tr>
+        <th class="check-cell"><input type="checkbox" id="chkAllYellow" onchange="selectAll('yellow',this.checked)" checked></th>
+        <th style="width:32px"></th>
+        <th>#</th><th>Sitio</th><th>Prediag.</th><th>Diagnóstico</th><th>Ubicación</th><th>Serial XTAM</th><th>Estado</th>
+      </tr></thead><tbody id="tblYellowBody"></tbody></table>
+    </div>
+  </div>
+
+  <!-- ── Red table ──────────────────────────────────────────────────── -->
+  <div class="ticket-selector" id="selectorRed">
+    <div class="selector-header">
+      <span class="selector-title r">● Tickets Rojos — En Espera<span class="badge-sel r" id="bgR">0</span></span>
+      <div class="selector-actions">
+        <button class="mini-btn" onclick="selectAll('red',true)">✓ Todos</button>
+        <button class="mini-btn" onclick="selectAll('red',false)">✗ Ninguno</button>
+      </div>
+    </div>
+    <div class="table-wrap">
+      <table><thead><tr>
+        <th class="check-cell"><input type="checkbox" id="chkAllRed" onchange="selectAll('red',this.checked)"></th>
+        <th style="width:32px"></th>
+        <th>#</th><th>Sitio</th><th>Prediag.</th><th>Diagnóstico</th><th>Ubicación</th><th>Serial XTAM</th><th>Estado</th>
+      </tr></thead><tbody id="tblRedBody"></tbody></table>
+    </div>
+  </div>
+
+  <!-- ── STEP 3: Send ───────────────────────────────────────────────── -->
+  <div class="card" id="cardSend" style="display:none">
+    <div class="card-title">🚀 Enviar tickets seleccionados a GLPI</div>
+    <div class="send-summary" id="sendSummary"></div>
+    <div class="err-box" id="errSend"></div>
+    <div class="progress-wrap" id="progWrap">
+      <div class="prog-text">Creando tickets... <span class="prog-count" id="progCount">0/0</span></div>
+      <div class="prog-bar-bg"><div class="prog-bar" id="progBar"></div></div>
+      <div class="log" id="logBox"></div>
+    </div>
+    <div class="result" id="resultBox">
+      <div class="result-title"  id="resultTitle"></div>
+      <div class="result-detail" id="resultDetail"></div>
+    </div>
+    <div class="btn-row">
+      <button class="btn btn-primary" id="btnSend">🚀 Crear tickets en GLPI</button>
+      <button class="btn btn-ghost"   onclick="resetAll()">↺ Empezar de nuevo</button>
+      <button class="btn btn-ghost"   onclick="showDiagPanel()" title="Ver token de sesión y diagnosticar campos de tickets" style="margin-left:auto;font-size:10px;opacity:0.6">🔬 Diagnóstico</button>
+    </div>
+  </div>
+
+</div><!-- /container -->
+
+<!-- ══════════════════════════════════════════════════════════════
+     MODAL
+══════════════════════════════════════════════════════════════ -->
+<div class="modal-overlay" id="modalOverlay" onclick="closeModalOutside(event)">
+  <div class="modal" id="modal">
+
+    <div class="modal-header">
+      <div class="modal-title" id="modalTitle">Vista previa del ticket</div>
+      <div style="display:flex;align-items:center;gap:12px">
+        <div class="modal-nav">
+          <button class="modal-nav-btn" id="btnPrev" onclick="navigateModal(-1)">← Anterior</button>
+          <span id="modalNavCount">1/1</span>
+          <button class="modal-nav-btn" id="btnNext" onclick="navigateModal(1)">Siguiente →</button>
+        </div>
+        <button class="modal-close" onclick="closeModal()">✕</button>
+      </div>
+    </div>
+
+    <div class="modal-body">
+
+      <!-- Left: preview -->
+      <div>
+        <div class="ticket-preview">
+          <div class="ticket-preview-header">
+            <div class="avatar" id="modalAvatar">YC</div>
+            <div class="ticket-meta">Creado por <strong id="modalUser">usuario</strong><br><span id="modalDate"></span></div>
+          </div>
+          <!-- Title in new format -->
+          <div class="ticket-subject" id="modalSubject"></div>
+          <div class="ticket-content-box" id="modalContentPreview"></div>
+          <div class="status-pill" id="modalStatus">
+            <div class="status-dot" id="modalStatusDot"></div>
+            <span id="modalStatusText"></span>
+          </div>
+        </div>
+
+        <!-- Fields summary panel -->
+        <div style="margin-top:16px;background:var(--surface2);border-radius:10px;padding:16px;border:1px solid var(--border)">
+          <div style="font-size:10px;color:var(--muted);margin-bottom:12px;letter-spacing:1.5px;text-transform:uppercase">Campos del caso</div>
+          <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;font-size:11px">
+            <div style="color:var(--muted)">Título</div>      <div id="pv_title"    style="color:var(--accent);font-size:10px"></div>
+            <div style="color:var(--muted)">Entidad</div>     <div id="pv_entity"   style="color:var(--text)"></div>
+            <div style="color:var(--muted)">Tipo</div>        <div style="color:var(--text)">Incidente</div>
+            <div style="color:var(--muted)">Categoría</div>   <div style="color:var(--text)">CORRECTIVO</div>
+            <div style="color:var(--muted)">Solicitante</div> <div id="pv_actors"   style="color:var(--text)">—</div>
+            <div style="color:var(--muted)">Prioridad</div>   <div id="pv_priority" style="color:var(--text)"></div>
+            <div style="color:var(--muted)">Ubicación</div>   <div id="pv_location" style="color:var(--text)"></div>
+            <div style="color:var(--muted)">Prediag.</div>    <div id="pv_prediag"  style="color:var(--green)"></div>
+            <div style="color:var(--muted)">Diagnóstico</div> <div id="pv_diag"     style="color:var(--green)"></div>
+            <div style="color:var(--muted)">Serial XTAM</div> <div id="pv_xtam"     style="color:var(--accent)"></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Right: edit fields -->
+      <div class="ticket-fields">
+        <div style="font-family:'Syne',sans-serif;font-size:12px;font-weight:700;color:var(--accent);margin-bottom:4px;letter-spacing:1px;text-transform:uppercase">✏️ Editar campos</div>
+
+        <div class="field-group">
+          <div class="field-label">Nombre del sitio<span class="field-required">*</span></div>
+          <input type="text" id="edit_name" placeholder="Nombre del sitio">
+        </div>
+
+        <div class="field-group">
+          <div class="field-label">Prediagnostico<span class="field-required">*</span></div>
+          <select id="edit_prediag">
+            <option value="">— Seleccionar —</option>
+            <option value="1">BAJOS NIVELES DE SEÑAL</option>
+            <option value="2">CAMARA EN FALLA DEL PRIVADO</option>
+            <option value="3">CAMARAS CON VISUAL INTERNAS</option>
+            <option value="4">DESCONEXION FISICA DE LOS EQUIPOS</option>
+            <option value="5">FALLA DE BOTON DISUASIVO</option>
+            <option value="6">FALLA DE CONECTIVIDAD LTE</option>
+            <option value="7">FALLA DE RADIO TELO</option>
+            <option value="8">FALLA DE SIM CARD</option>
+            <option value="9">FALLA EN DISCO DURO XTAM VIDEO</option>
+            <option value="10">FALLA EN EL SWITCH</option>
+            <option value="11">FALLA EN LA CALIDAD DE LA IMAGEN</option>
+            <option value="12">FALLA EN SERVICIOS XTAM VIDEO</option>
+            <option value="13">FALLA LA UPS</option>
+            <option value="14">FALLA SUMINISTRO ELECTRICO</option>
+            <option value="15">FALLA XTAM ALARM</option>
+            <option value="25">INSTALACION</option>
+            <option value="16">MANTENIMIENTO PREDICTIVO</option>
+            <option value="17">MANTENIMIENTO PREVENTIVO</option>
+            <option value="27">MIOT NO RESPONDE</option>
+            <option value="18">PRIVADO EN MANTENIMIENTO</option>
+            <option value="26">REQUERIMIENTO MASIVO</option>
+            <option value="19">RETIRO DE EQUIPOS</option>
+            <option value="20">ROUTER NO RESPONDE</option>
+            <option value="21">SIN ACCESO AL DVR DEL PRIVADO</option>
+            <option value="22">SITE SURVEY</option>
+            <option value="23">VANDALISMO</option>
+            <option value="24">XTAM VIDEO NO RESPONDE</option>
+          </select>
+        </div>
+
+        <div class="field-group">
+          <div class="field-label">Diagnostico</div>
+          <select id="edit_diag">
+            <option value="">— Sin diagnóstico —</option>
+            <option value="1">BAJOS NIVELES DE SEÑAL</option>
+            <option value="2">CAMARA EN FALLA DEL PRIVADO</option>
+            <option value="3">CAMARAS CON VISUAL INTERNAS</option>
+            <option value="28">CAMBIO DE CANALES DEL PRIVADO</option>
+            <option value="4">DESCONEXION FISICA DE LOS EQUIPOS</option>
+            <option value="5">FALLA DE BOTON DISUASIVO</option>
+            <option value="6">FALLA DE CONECTIVIDAD LTE</option>
+            <option value="7">FALLA DE RADIO TELO</option>
+            <option value="8">FALLA DE SIM CARD</option>
+            <option value="9">FALLA EN DISCO DURO XTAM VIDEO</option>
+            <option value="10">FALLA EN EL SWITCH</option>
+            <option value="11">FALLA EN LA CALIDAD DE LA IMAGEN</option>
+            <option value="29">FALLA EN LA CONEXIÓN FÍSICA DE LOS EQUIPOS</option>
+            <option value="32">FALLA EN LA CONFIGURACION DE RED</option>
+            <option value="12">FALLA EN SERVICIOS XTAM VIDEO</option>
+            <option value="13">FALLA LA UPS</option>
+            <option value="14">FALLA SUMINISTRO ELECTRICO</option>
+            <option value="15">FALLA XTAM ALARM</option>
+            <option value="30">FALLO EN LOS EQUIPOS O RED DEL PRIVADO</option>
+            <option value="25">INSTALACION</option>
+            <option value="16">MANTENIMIENTO PREDICTIVO</option>
+            <option value="17">MANTENIMIENTO PREVENTIVO</option>
+            <option value="31">MIOT EN FALLA</option>
+            <option value="27">MIOT NO RESPONDE</option>
+            <option value="18">PRIVADO EN MANTENIMIENTO</option>
+            <option value="26">REQUERIMIENTO MASIVO</option>
+            <option value="19">RETIRO DE EQUIPOS</option>
+            <option value="33">REUBICACION DE EQUIPOS</option>
+            <option value="20">ROUTER NO RESPONDE</option>
+            <option value="21">SIN ACCESO AL DVR DEL PRIVADO</option>
+            <option value="22">SITE SURVEY</option>
+            <option value="23">VANDALISMO</option>
+            <option value="24">XTAM VIDEO NO RESPONDE</option>
+          </select>
+        </div>
+
+        <div class="field-group">
+          <div class="field-label">Ubicación</div>
+          <input type="text" id="edit_loc_search" placeholder="Buscar ubicación..." oninput="searchLocation(this.value)">
+          <div id="loc_results" style="display:none;background:var(--surface);border:1px solid var(--border);border-radius:6px;max-height:160px;overflow-y:auto;margin-top:4px"></div>
+          <div class="loc-status" id="loc_status"></div>
+          <input type="hidden" id="edit_loc_id">
+        </div>
+
+        <div class="field-group" id="commentSelectorGroup" style="display:none">
+          <div class="field-label">💬 Comentario de gestión</div>
+          <select id="edit_comment" onchange="applyCommentTemplate(this.value)" style="font-size:11px">
+            <option value="">— Seleccionar comentario —</option>
+            <option value="reinicio">Reinicio de servicios FFMPEG (SSH)</option>
+            <option value="direccionamiento">Direccionamiento / Cambio IP DVR</option>
+            <option value="sms">SMS reinicio de Router</option>
+            <option value="router">Router sin respuesta (PING/SSH)</option>
+            <option value="xtam">XTAM sin respuesta (PING/SSH)</option>
+            <option value="dvr">Sin acceso DVR Privado</option>
+            <option value="mantenimiento">CCTV Privado en Mantenimiento</option>
+            <option value="retiro">Retiro de Equipos</option>
+            <option value="custom">✏️ Escribir personalizado</option>
+          </select>
+        </div>
+
+        <div class="field-group">
+          <div class="field-label">Contenido del ticket</div>
+          <textarea id="edit_content" rows="6" placeholder="El contenido se genera automáticamente..."></textarea>
+        </div>
+
+        <button class="btn btn-primary btn-sm" onclick="saveModalChanges()" style="width:100%;justify-content:center">💾 Guardar cambios</button>
+        <div id="saveConfirm" style="display:none;font-size:11px;color:var(--green);text-align:center;margin-top:4px">✅ Cambios guardados</div>
+      </div>
+    </div>
+
+    <div class="modal-footer">
+      <div class="modal-footer-left" id="modalFooterInfo"></div>
+      <div class="modal-footer-right">
+        <button class="btn btn-ghost btn-sm" onclick="closeModal()">Cerrar</button>
+        <button class="btn btn-primary btn-sm" onclick="saveAndNext()">Guardar y siguiente →</button>
+      </div>
+    </div>
+
+  </div>
+</div>
+
+<script src="/static/app.js?v=1776382618"></script>
+</body>
+</html>

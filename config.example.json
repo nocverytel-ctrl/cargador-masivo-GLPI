@@ -1,0 +1,30 @@
+{
+  "glpi_url": "",
+  "app_token": "",
+  "entities": [
+    {
+      "id": 2,
+      "name": "IP-BOGOTA",
+      "city": "Bogotá",
+      "icon": "🏙️"
+    },
+    {
+      "id": 12,
+      "name": "IP-CALI",
+      "city": "Cali",
+      "icon": "🌆"
+    },
+    {
+      "id": 5,
+      "name": "IP-CARTAGENA",
+      "city": "Cartagena",
+      "icon": "🌊"
+    },
+    {
+      "id": 9,
+      "name": "IP-MOSQUERA",
+      "city": "Mosquera",
+      "icon": "🏘️"
+    }
+  ]
+}
